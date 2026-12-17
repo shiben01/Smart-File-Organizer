@@ -1,0 +1,19 @@
+{
+  "name": "smart-file-organizer",
+  "version": "1.0.0",
+  "description": "A lightweight, beginner-friendly Smart File Organizer with dry-run preview, SHA-256 duplicate detection, undo logging, and optional smart classification.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "cli": "node src/cli.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "keywords": [
+    "file-organizer",
+    "agile-sdlc",
+    "sha256",
+    "dry-run",
+    "undo"
+  ],
+  "license": "MIT"
+}

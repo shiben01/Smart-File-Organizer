@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart File Organizer</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <div>
+        <h1>Smart File Organizer</h1>
+        <p class="subtitle">
+          Select a file or folder, scan duplicate &amp; file-type counts, delete duplicates if needed, and categorize safely.
+        </p>
+      </div>
+      <span class="badge badge-neutral">Agile SDLC &bull; Node.js</span>
+    </header>
+
+    <!-- Step 1: Select File/Folder & Scan -->
+    <section class="card">
+      <h2>1. Select Folder &amp; Scan</h2>
+
+      <div class="form-row">
+        <label for="targetDir">Target Folder Path</label>
+        <div class="input-group">
+          <input
+            id="targetDir"
+            type="text"
+            placeholder="e.g. C:\Users\you\Downloads"
+            autocomplete="off"
+          />
+          <button id="browseFileBtn" type="button" class="btn btn-secondary">
+            Browse File...
+          </button>
+          <button id="browseBtn" type="button" class="btn btn-secondary">
+            Browse Folder...
+          </button>
+          <button id="sampleBtn" type="button" class="btn btn-secondary">
+            Create Sample Folder
+          </button>
+        </div>
+      </div>
+
+      <div class="options-row">
+        <label class="checkbox-label">
+          <input id="includeSubfolders" type="checkbox" />
+          Include subfolders (skips already created output &amp; log folders)
+        </label>
+
+        <div class="inline-field">
+          <label for="duplicateAction">Duplicate handling during Categorize:</label>
+          <select id="duplicateAction">
+            <option value="move_to_duplicates">Move duplicate copies to _Duplicates/</option>
+            <option value="skip">Flag &amp; leave duplicate copies in place</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="scanBtn" type="button" class="btn btn-primary">
+          Scan Folder
+        </button>
+        <button id="undoBtn" type="button" class="btn btn-warning">
+          Undo Latest Run
+        </button>
+        <button id="historyBtn" type="button" class="btn btn-secondary">
+          Refresh History
+        </button>
+      </div>
+
+      <div id="statusBanner" class="status hidden"></div>
+    </section>
+
+    <!-- Step 2: Scan & Summary Report + Delete the Duplicates -->
+    <section id="summarySection" class="card hidden">
+      <h2>2. Scan &amp; Summary Report</h2>
+
+      <div class="duplicate-row">
+        <div id="duplicateBanner" class="duplicate-banner"></div>
+        <button id="deleteDuplicatesBtn" type="button" class="btn btn-danger" disabled>
+          Delete the Duplicates
+        </button>
+      </div>
+
+      <div id="duplicateDeleteStatus" class="status hidden"></div>
+
+      <div id="duplicatesBox" class="duplicates-box hidden">
+        <h3>Duplicate File Matches (SHA-256 &mdash; One Original Will Be Kept)</h3>
+        <ul id="duplicatesList"></ul>
+      </div>
+
+      <h3 class="subheading">File-Type Breakdown</h3>
+      <div id="typeBreakdownGrid" class="type-grid"></div>
+
+      <div id="warningsBox" class="warnings-box hidden">
+        <h3>Scan Warnings</h3>
+        <ul id="warningsList"></ul>
+      </div>
+    </section>
+
+    <!-- Step 3: Destination Choice & Categorize -->
+    <section id="destinationSection" class="card hidden">
+      <h2>3. Choose Destination &amp; Categorize</h2>
+
+      <div class="dest-choices">
+        <label class="dest-option">
+          <input type="radio" name="destinationType" value="same_folder" checked />
+          <div>
+            <strong>Option A &mdash; Inside the same selected folder</strong>
+            <div class="muted" id="optionAPreview">
+              Creates folders like <code>&lt;SelectedFolder&gt;\JPG</code>, <code>PDF</code>, <code>PPT</code>, <code>application</code>, <code>PNG</code>
+            </div>
+          </div>
+        </label>
+
+        <label class="dest-option">
+          <input type="radio" name="destinationType" value="c_drive" />
+          <div class="dest-option-body">
+            <strong>Option B &mdash; Inside the C: drive</strong>
+            <div class="muted">
+              Creates folders like <code>C:\SmartFileOrganizer\JPG</code>, <code>PDF</code>, <code>PPT</code>, <code>application</code>, <code>PNG</code>.
+              (If <code>C:\</code> requires administrator permission, a clear fallback message will be shown.)
+            </div>
+            <div id="cDriveInputWrap" class="c-drive-input hidden">
+              <label for="customDestination">C: Drive Destination Path</label>
+              <input id="customDestination" type="text" value="C:\SmartFileOrganizer" />
+            </div>
+          </div>
+        </label>
+      </div>
+
+      <div class="actions">
+        <button id="categorizeBtn" type="button" class="btn btn-success" disabled>
+          Categorize
+        </button>
+      </div>
+
+      <div id="categorizeStatus" class="status hidden"></div>
+
+      <h3 class="subheading">Planned Moves Preview (Before &rarr; After)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Before</th>
+              <th>After</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody id="previewTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Step 4: Action Log & Undo History -->
+    <section class="card">
+      <h2>4. Action Log &amp; Undo History</h2>
+      <p class="muted">Every run saves a readable JSON log inside <code>.ssfo-logs\</code> in the selected folder.</p>
+      <div id="historyList" class="history-list">
+        <p class="muted">Select a folder and click "Scan Folder" or "Refresh History".</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
