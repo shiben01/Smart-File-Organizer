@@ -67,8 +67,13 @@
   - `deleteDuplicateFiles()` in `src/organizer.js` deletes duplicate copies, skips locked files gracefully into `skippedFiles`, and returns `updatedPlan`, `duplicateCount`, and `typeBreakdown` in a single response (`POST /api/delete-duplicates`).
   - `public/app.js` updates the scan report immediately in one round-trip, displays **`Duplicates deleted (X files removed)`**, and always resets the button state in `finally`.
 
-### Sprint Update C — Localhost Verification & Deployment Readiness
-- Kept all dependencies at zero (standard Node.js only) and verified all 5 sprint test suites (`npm test`) and localhost server startup (`npm start`).
+### Sprint Update C — Vercel Serverless Compatibility & Dual-Mode Browser Workspace
+- **User Story:** As a developer/user, I want pushing to GitHub to deploy cleanly on Vercel without build/routing/disk errors, while keeping full local folder & `C:\` drive organization on `localhost`.
+- **Acceptance Criteria Met:**
+  - Added `vercel.json` (`outputDirectory: "public"` and `/api/:path*` rewrite) and `api/index.js` serverless handler importing `handleApiRequest` from `src/server.js`.
+  - `src/server.js` only calls `server.listen(...)` when executed directly on `localhost` (`!isVercelRuntime()`), never inside Vercel serverless execution.
+  - `public/app.js` detects runtime via `/api/health`: on `localhost`, uses native Windows **Browse File...** / **Browse Folder...** and real disk operations; on Vercel, uses browser file/folder pickers + in-memory Web Crypto SHA-256 workspace so **Delete the Duplicates** and **Categorize** work without touching cloud server disk or `C:\`.
+  - Verified all 6 automated tests (`npm test`) including the Vercel serverless handler test.
 
 ---
 

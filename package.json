@@ -1,8 +1,11 @@
 {
   "name": "smart-file-organizer",
   "version": "1.0.0",
-  "description": "A lightweight, beginner-friendly Smart File Organizer with dry-run preview, SHA-256 duplicate detection, undo logging, and optional smart classification.",
+  "description": "A lightweight, beginner-friendly Smart File Organizer with SHA-256 duplicate detection, safe categorization, and Undo.",
   "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "start": "node src/server.js",
     "cli": "node src/cli.js",
@@ -12,7 +15,7 @@
     "file-organizer",
     "agile-sdlc",
     "sha256",
-    "dry-run",
+    "vercel",
     "undo"
   ],
   "license": "MIT"

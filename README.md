@@ -27,25 +27,39 @@ A simple, beginner-friendly **Smart File Organizer** built with **zero external 
 
 ```text
 SSFO/
-├── package.json              # Scripts only (zero external npm packages needed)
+├── package.json              # Node.js >=20 ESM config & scripts (zero dependencies)
+├── vercel.json               # Static /public output + /api/* rewrite to api/index.js
 ├── AGILE_SDLC.md             # Sprint 1-4 stories, acceptance criteria & summary
 ├── README.md
+├── api/
+│   └── index.js              # Vercel serverless entrypoint for /api/* routes
 ├── src/
 │   ├── rules.js              # Extension -> folder rules (JPG, PDF, PPT, application, PNG, ...)
 │   ├── scanner.js            # Folder scan + file-type breakdown + safety ignores
-│   ├── hasher.js             # Streaming SHA-256 duplicate detection
+│   ├── hasher.js             # Size-first + streaming SHA-256 duplicate detection
 │   ├── planner.js            # Preview builder for Option A / Option B + rename conflict safety
 │   ├── logger.js             # JSON action log storage & history lookup
-│   ├── organizer.js          # Safe file moves (cross-drive EXDEV support) & Undo
+│   ├── organizer.js          # Safe file moves (cross-drive EXDEV support), duplicate deletion & Undo
 │   ├── cli.js                # Terminal CLI (scan, categorize, undo, history)
-│   └── server.js             # Localhost HTTP server, Windows folder picker & API routes
+│   └── server.js             # Shared HTTP handler + localhost server (does not listen on Vercel)
 ├── public/
-│   ├── index.html            # Lightweight Web UI
+│   ├── index.html            # Lightweight Web UI (supports Localhost & Vercel Cloud Mode)
 │   ├── style.css             # Clean CSS
-│   └── app.js                # Browser UI logic
+│   └── app.js                # Browser UI logic (auto-switches between Localhost & Vercel mode)
 └── tests/
-    └── organizer.test.js     # Automated unit & HTTP smoke tests
+    └── organizer.test.js     # Automated unit, API & Vercel handler tests
 ```
+
+---
+
+## Deploying to Vercel
+
+- **Framework Preset:** `Other`
+- **Root Directory:** `.` (repository root)
+- **Build Command:** *(leave empty / none needed)*
+- **Output Directory:** `public` (configured in `vercel.json`)
+- **Environment Variables:** None required (`VERCEL=1` is set automatically by Vercel).
+- **How it works on Vercel:** Static files in `public/` load via CDN, `/api/*` routes through `api/index.js`, and the UI switches to **Vercel Cloud Mode** using browser file/folder pickers (`Browse File...`, `Browse Folder...`, or `Create Sample Folder`) without attempting server-side `C:\` disk access.
 
 ---
 

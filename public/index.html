@@ -15,8 +15,12 @@
           Select a file or folder, scan duplicate &amp; file-type counts, delete duplicates if needed, and categorize safely.
         </p>
       </div>
-      <span class="badge badge-neutral">Agile SDLC &bull; Node.js</span>
+      <span id="runtimeBadge" class="badge badge-neutral">Checking Runtime...</span>
     </header>
+
+    <!-- Hidden browser pickers used automatically in Vercel/cloud mode -->
+    <input id="browserFileInput" type="file" multiple class="hidden" />
+    <input id="browserFolderInput" type="file" webkitdirectory directory multiple class="hidden" />
 
     <!-- Step 1: Select File/Folder & Scan -->
     <section class="card">

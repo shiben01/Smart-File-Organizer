@@ -13,6 +13,7 @@ import {
 import { listRunLogs } from '../src/logger.js';
 import { scanFolder } from '../src/scanner.js';
 import { createAppServer } from '../src/server.js';
+import vercelHandler from '../api/index.js';
 
 async function makeTempDir() {
   return fs.mkdtemp(path.join(os.tmpdir(), 'ssfo-test-'));
@@ -222,5 +223,41 @@ test('Sprint Update B: Delete the Duplicates keeps one original copy and removes
   } finally {
     server.close();
     await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('Sprint Update C: Vercel serverless entrypoint handles /api/health and cloud mode cleanly', async () => {
+  const previousVercel = process.env.VERCEL;
+  process.env.VERCEL = '1';
+
+  const http = await import('node:http');
+  const server = http.default.createServer((req, res) => vercelHandler(req, res));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+  try {
+    const { port } = server.address();
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    const health = await fetch(`${baseUrl}/api/index.js?route=health`).then((r) => r.json());
+    assert.equal(health.ok, true);
+    assert.equal(health.runtime, 'vercel');
+    assert.equal(health.isVercel, true);
+
+    const scanRes = await fetch(`${baseUrl}/api/index.js?route=scan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetDir: 'C:\\Windows' }),
+    });
+    assert.equal(scanRes.status, 400);
+    const scanErr = await scanRes.json();
+    assert.equal(scanErr.success, false);
+    assert.equal(scanErr.cloudMode, true);
+  } finally {
+    server.close();
+    if (previousVercel === undefined) {
+      delete process.env.VERCEL;
+    } else {
+      process.env.VERCEL = previousVercel;
+    }
   }
 });

@@ -19,6 +19,10 @@ const __dirname = path.dirname(__filename);
 const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 
+function isVercelRuntime() {
+  return process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
+}
+
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -37,6 +41,11 @@ function sendJson(res, statusCode, payload) {
 }
 
 async function readJsonBody(req, maxBytes = 1024 * 1024) {
+  // Vercel's Node runtime may pre-parse `req.body` before invoking the handler.
+  if (req.body && typeof req.body === 'object') {
+    return req.body;
+  }
+
   const chunks = [];
   let totalSize = 0;
 
@@ -69,7 +78,6 @@ async function serveStatic(reqPath, res) {
     const ext = path.extname(resolved).toLowerCase();
     res.writeHead(200, {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-      // Prevent browser caching so localhost updates take effect immediately.
       'Cache-Control': 'no-store',
     });
     res.end(content);
@@ -82,12 +90,9 @@ async function serveStatic(reqPath, res) {
   }
 }
 
-/**
- * Opens a native Windows Folder Browser dialog via PowerShell.
- */
 async function openWindowsFolderPicker() {
   if (process.platform !== 'win32') {
-    throw new Error('Native folder picker is only available on Windows. Please paste a path.');
+    throw new Error('Native folder picker is only available on local Windows. Use browser folder selection instead.');
   }
 
   const psScript = [
@@ -111,13 +116,9 @@ async function openWindowsFolderPicker() {
     : { success: true, cancelled: true };
 }
 
-/**
- * Opens a native Windows File Picker dialog so users can pick any file inside a
- * folder and automatically populate that file's parent folder path.
- */
 async function openWindowsFilePicker() {
   if (process.platform !== 'win32') {
-    throw new Error('Native file picker is only available on Windows. Please paste a path.');
+    throw new Error('Native file picker is only available on local Windows. Use browser file selection instead.');
   }
 
   const psScript = [
@@ -148,10 +149,6 @@ async function openWindowsFilePicker() {
   };
 }
 
-/**
- * Creates a safe demo folder containing JPG, PDF, PPT, .application, PNG,
- * and an exact duplicate so all required types can be tested right away.
- */
 async function createSampleFolder() {
   const demoDir = path.join(PROJECT_ROOT, 'sample-messy-folder');
   await fs.mkdir(demoDir, { recursive: true });
@@ -173,118 +170,146 @@ async function createSampleFolder() {
   return demoDir;
 }
 
-export function createAppServer() {
-  return http.createServer(async (req, res) => {
-    const url = new URL(req.url || '/', 'http://127.0.0.1');
+/**
+ * Shared HTTP request handler used by both the local Node server
+ * and the Vercel serverless entrypoint (api/index.js).
+ */
+export async function handleApiRequest(req, res) {
+  const url = new URL(req.url || '/', 'http://127.0.0.1');
+  const routeParam = url.searchParams.get('route');
+  const pathname = routeParam ? `/api/${routeParam.replace(/^\/+/, '')}` : url.pathname;
+  const onVercel = isVercelRuntime();
 
-    try {
-      if (req.method === 'GET' && url.pathname === '/api/health') {
-        sendJson(res, 200, {
-          success: true,
-          ok: true,
-          projectRoot: PROJECT_ROOT,
-          defaultCDrivePath: DEFAULT_C_DRIVE_ROOT,
-        });
-        return;
-      }
+  try {
+    if (req.method === 'GET' && pathname === '/api/health') {
+      sendJson(res, 200, {
+        success: true,
+        ok: true,
+        runtime: onVercel ? 'vercel' : 'local',
+        isVercel: onVercel,
+        platform: process.platform,
+        defaultCDrivePath: DEFAULT_C_DRIVE_ROOT,
+      });
+      return;
+    }
 
-      if (req.method === 'POST' && url.pathname === '/api/browse') {
-        const result = await openWindowsFolderPicker();
-        sendJson(res, 200, result);
-        return;
-      }
-
-      if (req.method === 'POST' && url.pathname === '/api/browse-file') {
-        const result = await openWindowsFilePicker();
-        sendJson(res, 200, result);
-        return;
-      }
-
-      if (req.method === 'POST' && url.pathname === '/api/sample-folder') {
-        const folderPath = await createSampleFolder();
-        sendJson(res, 200, { success: true, folderPath });
-        return;
-      }
-
-      if (req.method === 'POST' && url.pathname === '/api/scan') {
-        const body = await readJsonBody(req);
-        const plan = await buildScanAndPlan(body.targetDir, {
-          includeSubfolders: Boolean(body.includeSubfolders),
-          destinationType: body.destinationType || 'same_folder',
-          customDestination: body.customDestination || '',
-          duplicateAction: body.duplicateAction || 'move_to_duplicates',
-        });
-
-        sendJson(res, 200, { success: true, plan });
-        return;
-      }
-
-      if (req.method === 'POST' && (url.pathname === '/api/categorize' || url.pathname === '/categorize')) {
-        const body = await readJsonBody(req);
-        const plan = await buildScanAndPlan(body.targetDir, {
-          includeSubfolders: Boolean(body.includeSubfolders),
-          destinationType: body.destinationType || 'same_folder',
-          customDestination: body.customDestination || '',
-          duplicateAction: body.duplicateAction || 'move_to_duplicates',
-        });
-
-        const result = await executeCategorization(plan);
-        sendJson(res, 200, result);
-        return;
-      }
-
-      if (req.method === 'POST' && (url.pathname === '/api/delete-duplicates' || url.pathname === '/delete-duplicates')) {
-        const body = await readJsonBody(req);
-        const result = await deleteDuplicateFiles(body.targetDir, {
-          includeSubfolders: Boolean(body.includeSubfolders),
-          destinationType: body.destinationType || 'same_folder',
-          customDestination: body.customDestination || '',
-          duplicateAction: body.duplicateAction || 'move_to_duplicates',
-        });
-        sendJson(res, 200, result);
-        return;
-      }
-
-      if (req.method === 'POST' && url.pathname === '/api/undo') {
-        const body = await readJsonBody(req);
-        const result = await undoCategorization(body.targetDir, body.logId || null);
-        sendJson(res, 200, result);
-        return;
-      }
-
-      if (req.method === 'GET' && url.pathname === '/api/history') {
-        const targetDir = url.searchParams.get('targetDir');
-        if (!targetDir) {
-          sendJson(res, 400, { success: false, error: 'targetDir query parameter is required.' });
-          return;
-        }
-        const logs = await listRunLogs(targetDir);
-        sendJson(res, 200, { success: true, logs });
-        return;
-      }
-
-      if (req.method === 'GET') {
-        await serveStatic(url.pathname, res);
-        return;
-      }
-
-      sendJson(res, 405, { success: false, error: 'Method not allowed' });
-    } catch (err) {
+    // Cloud/Vercel cannot access a visitor's local Windows disk directly.
+    if (onVercel && pathname.startsWith('/api/')) {
       sendJson(res, 400, {
         success: false,
-        error: err.message || 'Request failed',
+        cloudMode: true,
+        error:
+          'Cloud mode uses browser file/folder selection instead of direct server-side disk access.',
       });
+      return;
     }
-  });
+
+    if (req.method === 'POST' && pathname === '/api/browse') {
+      const result = await openWindowsFolderPicker();
+      sendJson(res, 200, result);
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/browse-file') {
+      const result = await openWindowsFilePicker();
+      sendJson(res, 200, result);
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/sample-folder') {
+      const folderPath = await createSampleFolder();
+      sendJson(res, 200, { success: true, folderPath });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/scan') {
+      const body = await readJsonBody(req);
+      const plan = await buildScanAndPlan(body.targetDir, {
+        includeSubfolders: Boolean(body.includeSubfolders),
+        destinationType: body.destinationType || 'same_folder',
+        customDestination: body.customDestination || '',
+        duplicateAction: body.duplicateAction || 'move_to_duplicates',
+      });
+
+      sendJson(res, 200, { success: true, plan });
+      return;
+    }
+
+    if (req.method === 'POST' && (pathname === '/api/categorize' || pathname === '/categorize')) {
+      const body = await readJsonBody(req);
+      const plan = await buildScanAndPlan(body.targetDir, {
+        includeSubfolders: Boolean(body.includeSubfolders),
+        destinationType: body.destinationType || 'same_folder',
+        customDestination: body.customDestination || '',
+        duplicateAction: body.duplicateAction || 'move_to_duplicates',
+      });
+
+      const result = await executeCategorization(plan);
+      sendJson(res, 200, result);
+      return;
+    }
+
+    if (
+      req.method === 'POST' &&
+      (pathname === '/api/delete-duplicates' || pathname === '/delete-duplicates')
+    ) {
+      const body = await readJsonBody(req);
+      const result = await deleteDuplicateFiles(body.targetDir, {
+        includeSubfolders: Boolean(body.includeSubfolders),
+        destinationType: body.destinationType || 'same_folder',
+        customDestination: body.customDestination || '',
+        duplicateAction: body.duplicateAction || 'move_to_duplicates',
+      });
+      sendJson(res, 200, result);
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/undo') {
+      const body = await readJsonBody(req);
+      const result = await undoCategorization(body.targetDir, body.logId || null);
+      sendJson(res, 200, result);
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/history') {
+      const targetDir = url.searchParams.get('targetDir');
+      if (!targetDir) {
+        sendJson(res, 400, { success: false, error: 'targetDir query parameter is required.' });
+        return;
+      }
+      const logs = await listRunLogs(targetDir);
+      sendJson(res, 200, { success: true, logs });
+      return;
+    }
+
+    if (req.method === 'GET') {
+      await serveStatic(pathname, res);
+      return;
+    }
+
+    sendJson(res, 405, { success: false, error: 'Method not allowed' });
+  } catch (err) {
+    sendJson(res, 400, {
+      success: false,
+      error: err.message || 'Request failed',
+    });
+  }
+}
+
+export function createAppServer() {
+  return http.createServer(handleApiRequest);
 }
 
 const isDirectRun =
   process.argv[1] && path.resolve(process.argv[1]) === __filename;
 
-if (isDirectRun) {
+// Only bind a listening port when executed directly on localhost (never inside Vercel).
+if (isDirectRun && !isVercelRuntime()) {
   const port = Number(process.env.PORT) || 3000;
   const server = createAppServer();
   server.listen(port, '127.0.0.1', () => {
     console.log(`Smart File Organizer Web UI running at http://127.0.0.1:${port}`);
   });
 }
+
+export default handleApiRequest;
